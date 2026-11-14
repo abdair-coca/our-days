@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { catchError } from "next/error";
 
 import {
   markMemorySeenAction,
@@ -27,6 +28,15 @@ type MemoryPresentationProps = {
 const STORY_DURATION_MS = 7000;
 
 /**
+ * The story is an extra on top of the album. If it fails while rendering, it
+ * is dropped and the home page stays usable instead of showing the app's
+ * error screen.
+ */
+const StoryBoundary = catchError(function StoryUnavailable() {
+  return null;
+});
+
+/**
  * Opens the story the page arrived with and keeps it until it is closed.
  * Marking memories as seen can make a later server render (a router refresh,
  * or a session refresh during a server action) return a shorter story or none
@@ -40,7 +50,9 @@ export function PendingMemoryPresentation({
   const [arrivedWith] = useState(presentation);
 
   return arrivedWith ? (
-    <MemoryPresentationOverlay presentation={arrivedWith} />
+    <StoryBoundary>
+      <MemoryPresentationOverlay presentation={arrivedWith} />
+    </StoryBoundary>
   ) : null;
 }
 

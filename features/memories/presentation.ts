@@ -80,6 +80,19 @@ function createPresentation(
 export async function getMemoryPresentation(
   memories: readonly Memory[],
 ): Promise<MemoryPresentation | null> {
+  try {
+    return await loadMemoryPresentation(memories);
+  } catch (error) {
+    // The story is an extra on top of the album: a failed lookup must not
+    // replace the home page with the error screen.
+    console.error("getMemoryPresentation failed", error);
+    return null;
+  }
+}
+
+async function loadMemoryPresentation(
+  memories: readonly Memory[],
+): Promise<MemoryPresentation | null> {
   const client = await createSupabaseServerClient();
 
   if (!client || memories.length === 0) {
