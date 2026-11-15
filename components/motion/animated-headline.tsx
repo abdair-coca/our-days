@@ -1,7 +1,7 @@
 "use client";
 
 import { animate, motion, useInView, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { motionTokens } from "@/components/motion/variants";
 
@@ -66,11 +66,25 @@ export function AnimatedHeadline({ className, highlight, id, text }: AnimatedHea
   );
 }
 
+const subscribeNothing = () => () => {};
+
+/** False on the server and during hydration, true once the page is interactive. */
+function useHasMounted() {
+  return useSyncExternalStore(
+    subscribeNothing,
+    () => true,
+    () => false,
+  );
+}
+
 /** Counts up once when visible; reduced motion shows the final value. */
 export function CountUp({ value }: { value: number }) {
   const element = useRef<HTMLSpanElement>(null);
   const inView = useInView(element, { once: true, margin: "0px 0px -10% 0px" });
-  const reduce = useReducedMotion() ?? false;
+  // The motion preference is unknown on the server, so it only applies after
+  // mount. Until then the first render shows 0, matching the server HTML.
+  const prefersReducedMotion = useReducedMotion() ?? false;
+  const reduce = useHasMounted() && prefersReducedMotion;
   const [shown, setShown] = useState(0);
   useEffect(() => {
     if (!inView || reduce) return;
