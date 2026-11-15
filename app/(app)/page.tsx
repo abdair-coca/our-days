@@ -6,7 +6,8 @@ import { PendingMemoryPresentation } from "@/components/memory/memory-presentati
 import { AnimatedHeadline, CountUp } from "@/components/motion/animated-headline";
 import { Reveal } from "@/components/motion/reveal";
 import { ButtonLink } from "@/components/ui/button-link";
-import { FadeImage, placeholderStyle } from "@/components/ui/fade-image";
+import { FadeImage } from "@/components/ui/fade-image";
+import { placeholderStyle } from "@/features/photos/photo-placeholder";
 import { EmptyState } from "@/components/ui/status-panel";
 import { getMemoryCatalog } from "@/features/memories";
 import { getMemoryPresentation } from "@/features/memories/presentation";

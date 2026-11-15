@@ -3,17 +3,9 @@
 /* Signed Supabase URLs are private and dynamic, so native loading is intentional. */
 /* eslint-disable @next/next/no-img-element */
 
-import { useCallback, useState, type CSSProperties, type ImgHTMLAttributes } from "react";
+import { useCallback, useState, type ImgHTMLAttributes } from "react";
 
-import type { MemoryPhoto } from "@/types/memory";
 import { classNames } from "@/lib/utils/class-names";
-
-/** Paints a photo's tiny preview behind it; nothing when it has none. */
-export function placeholderStyle(photo?: Pick<MemoryPhoto, "placeholder" | "src">): CSSProperties | undefined {
-  return photo?.src && photo.placeholder
-    ? { backgroundImage: `url(${photo.placeholder})`, backgroundPosition: "center", backgroundSize: "cover" }
-    : undefined;
-}
 
 /**
  * An image that fades in over its placeholder once decoded. Images already

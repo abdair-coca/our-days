@@ -8,7 +8,8 @@ import { useState } from "react";
 
 import { fadeUp, staggerContainer } from "@/components/motion/variants";
 import { Button } from "@/components/ui/button";
-import { FadeImage, placeholderStyle } from "@/components/ui/fade-image";
+import { FadeImage } from "@/components/ui/fade-image";
+import { placeholderStyle } from "@/features/photos/photo-placeholder";
 import { ExpandIcon } from "@/components/ui/icons";
 import { useLightbox } from "@/components/gallery/photo-lightbox";
 import { StatusPanel } from "@/components/ui/status-panel";
