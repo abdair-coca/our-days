@@ -9,7 +9,7 @@ import { SongCollection } from "@/components/music/song-collection";
 import { ButtonLink } from "@/components/ui/button-link";
 import { ArrowLeftIcon, EditIcon } from "@/components/ui/icons";
 import { getMemoryCatalog } from "@/features/memories";
-import { formatMemoryDate } from "@/lib/utils/format-memory-date";
+import { formatMemoryDate, getMemoryMoment } from "@/lib/utils/format-memory-date";
 
 type MemoryDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -25,6 +25,11 @@ export default async function MemoryDetailPage({ params }: MemoryDetailPageProps
   }
 
   const [cover, ...galleryPhotos] = memory.photos;
+  const moment = getMemoryMoment(memory.memoryDate);
+  const anniversaryLabel =
+    moment.anniversaryYears === 1
+      ? "Hoy hace un año"
+      : `Hoy hace ${moment.anniversaryYears} años`;
 
   return (
     <PhotoLightboxProvider photos={memory.photos} title={memory.title}>
@@ -40,7 +45,7 @@ export default async function MemoryDetailPage({ params }: MemoryDetailPageProps
 
       {cover ? (
         <div className="cover-drift -mx-4 mt-4 sm:mx-0 sm:mt-6">
-          <MemoryGallery photos={[cover]} />
+          <MemoryGallery photos={[cover]} tone="print" />
         </div>
       ) : (
         <div className="mt-6">
@@ -57,38 +62,40 @@ export default async function MemoryDetailPage({ params }: MemoryDetailPageProps
       )}
 
       <Reveal>
-        <header className="mt-8 grid gap-6 border-b border-border-soft pb-8 sm:mt-10 sm:pb-10 lg:grid-cols-[1fr_auto] lg:items-end">
-          <div>
+        <header className="mt-10 border-b border-border-soft pb-8 sm:mt-14 sm:pb-10">
+          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
             <time
-              className="text-xs font-bold tracking-[0.16em] text-olive uppercase"
+              className="text-handwritten text-3xl leading-none text-accent-hover sm:text-4xl"
               dateTime={memory.memoryDate}
             >
               {formatMemoryDate(memory.memoryDate)}
             </time>
-            <h1 className="mt-2 max-w-4xl text-balance font-serif text-4xl leading-tight font-semibold sm:text-6xl">
-              {memory.title}
-            </h1>
-            <p className="mt-3 text-sm text-text-soft">Guardado por {memory.createdBy}</p>
+            {moment.anniversaryYears ? (
+              <span className="text-handwritten text-2xl leading-none text-accent-hover sm:text-3xl">
+                {anniversaryLabel}
+              </span>
+            ) : null}
           </div>
-          <div className="flex flex-wrap gap-2 lg:justify-end">
-            <ButtonLink href={`/memories/${memory.id}/edit`} variant="secondary">
-              <EditIcon />
-              <span className="sr-only">Editar recuerdo</span>
-            </ButtonLink>
-            <DeleteMemoryButton memoryId={memory.id} />
-          </div>
+          <h1 className="mt-4 max-w-4xl text-balance font-serif text-4xl leading-[1.08] font-semibold sm:text-6xl lg:text-7xl">
+            {memory.title}
+          </h1>
+          <p className="mt-5 text-sm text-text-soft">
+            {moment.summary}
+            <span aria-hidden="true" className="mx-2">·</span>
+            Guardado por {memory.createdBy}
+          </p>
         </header>
       </Reveal>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
         <section
           aria-labelledby="story-title"
-          className="rounded-[var(--radius-card)] bg-surface p-6 shadow-[var(--shadow-card)] sm:p-8"
+          className="paper-sheet rounded-[var(--radius-card)] p-6 shadow-[var(--shadow-card)] sm:p-8"
         >
           <h2 className="font-serif text-2xl font-semibold" id="story-title">
             La historia
           </h2>
-          <p className="drop-cap mt-4 max-w-3xl whitespace-pre-line text-lg leading-8 text-text-soft">
+          <p className="drop-cap mt-4 max-w-[42.5rem] whitespace-pre-line text-lg leading-8 text-text-soft">
             {memory.description}
           </p>
         </section>
@@ -110,9 +117,17 @@ export default async function MemoryDetailPage({ params }: MemoryDetailPageProps
               {galleryPhotos.length} {galleryPhotos.length === 1 ? "foto" : "fotos"}
             </p>
           </div>
-          <MemoryGallery featured={false} photos={galleryPhotos} />
+          <MemoryGallery featured={false} photos={galleryPhotos} tone="print" />
         </section>
       ) : null}
+
+      <footer className="mt-14 flex flex-wrap items-center justify-center gap-3 border-t border-border-soft pt-10 sm:mt-20">
+        <ButtonLink href={`/memories/${memory.id}/edit`} variant="secondary">
+          <EditIcon />
+          Editar recuerdo
+        </ButtonLink>
+        <DeleteMemoryButton memoryId={memory.id} />
+      </footer>
     </article>
     </PhotoLightboxProvider>
   );

@@ -602,6 +602,25 @@ a[aria-current="page"] .nav-icon {
   color: var(--accent);
 }
 
+/* The story sits on a warm sheet of paper: the page grain, very faint. */
+.paper-sheet {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--surface);
+}
+.paper-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-image: var(--grain);
+  background-size: 180px 180px;
+  opacity: 0.09;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
 /* Cover photo drifts subtly as it leaves the viewport (progressive). */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {

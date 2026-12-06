@@ -49,22 +49,22 @@ export function DeleteMemoryButton({ memoryId }: DeleteMemoryButtonProps) {
   }
 
   return (
-    <div className="flex flex-col items-end gap-2">
+    <div className="flex flex-col items-center gap-2">
       <Button
-        aria-label="Eliminar recuerdo"
-        className="p-3 text-error"
+        className="text-error"
         disabled={isDeleting}
         loading={isDeleting}
+        loadingLabel="Eliminando…"
         onClick={handleDelete}
-        title="Eliminar recuerdo"
         variant="quiet"
       >
         <TrashIcon />
+        Eliminar recuerdo
       </Button>
       {message ? (
         <p
           aria-live="polite"
-          className="max-w-56 text-right text-xs text-text-soft"
+          className="max-w-56 text-center text-xs text-text-soft"
         >
           {message}
         </p>
