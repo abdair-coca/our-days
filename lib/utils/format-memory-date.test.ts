@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { formatMemoryDate, getMemoryMoment } from "./format-memory-date";
+import { formatMemoryDate, formatMemoryStamp, getMemoryMoment } from "./format-memory-date";
 
 const today = (value: string) => new Date(`${value}T15:00:00Z`);
 
 describe("formatMemoryDate", () => {
   it("formats the calendar day without timezone drift", () => {
     expect(formatMemoryDate("2026-08-16")).toBe("16 de agosto de 2026");
+  });
+});
+
+describe("formatMemoryStamp", () => {
+  it("splits the date for a postmark, in capitals without the abbreviation dot", () => {
+    expect(formatMemoryStamp("2026-08-16")).toEqual({ day: "16", month: "AGO", year: "2026" });
+    expect(formatMemoryStamp("2024-12-01")).toEqual({ day: "1", month: "DIC", year: "2024" });
   });
 });
 

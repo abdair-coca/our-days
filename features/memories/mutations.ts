@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { isMemoryMood, parseCompanions } from "@/features/memories/details";
 import { getRuntimeMemoryRepository } from "@/features/memories/runtime-repository";
 import type {
   MemoryMutationInput,
@@ -11,11 +12,21 @@ import type {
 import { isAllowedArtworkUrl } from "@/features/music/song-metadata";
 import { resolveSongLink } from "@/features/music/song-source";
 import { isPhotoPlaceholder } from "@/features/photos/photo-placeholder";
-import { memoryFormSchema, memorySongSchema } from "@/lib/validations/memory";
+import {
+  memoryFormSchema,
+  memoryNoteSchema,
+  memorySongSchema,
+} from "@/lib/validations/memory";
 
 export type MemoryMutationResult = {
   message: string;
   memoryId?: string;
+  mode: "demo" | "supabase";
+  ok: boolean;
+};
+
+export type MemoryNoteMutationResult = {
+  message: string;
   mode: "demo" | "supabase";
   ok: boolean;
 };
@@ -115,8 +126,12 @@ function parseMemoryForm(formData: FormData):
   | { input: MemoryMutationInput }
   | { error: string } {
   const parsed = memoryFormSchema.safeParse({
+    companions: textValue(formData, "companions"),
     description: textValue(formData, "description"),
     memoryDate: textValue(formData, "memoryDate"),
+    mood: textValue(formData, "mood"),
+    place: textValue(formData, "place"),
+    quote: textValue(formData, "quote"),
     songArtist: textValue(formData, "songArtist"),
     songTitle: textValue(formData, "songTitle"),
     songUrl: textValue(formData, "songUrl"),
@@ -127,10 +142,16 @@ function parseMemoryForm(formData: FormData):
     return { error: parsed.error.issues[0]?.message ?? "Revisa los datos del recuerdo." };
   }
 
+  const { companions, mood, place, quote, ...fields } = parsed.data;
+
   return {
     input: {
-      ...parsed.data,
+      ...fields,
+      companions: parseCompanions(companions),
+      mood: isMemoryMood(mood) ? mood : null,
       photos: getPhotoInputs(formData),
+      place: place || null,
+      quote: quote || null,
       songArtworkUrl: artworkValue(formData, "songArtworkUrl"),
     },
   };
@@ -382,6 +403,76 @@ export async function updateMemorySongAction(
   } catch (error) {
     console.error("updateMemorySongAction failed", error);
     return songFailureResult(readableSongError(error));
+  }
+}
+
+function noteDemoResult(): MemoryNoteMutationResult {
+  return {
+    message: "Validación completa. La nota se guardará cuando conectes la persistencia.",
+    mode: "demo",
+    ok: true,
+  };
+}
+
+function noteFailureResult(
+  message = "No pudimos guardar la nota. Inténtalo de nuevo.",
+): MemoryNoteMutationResult {
+  return { message, mode: "supabase", ok: false };
+}
+
+export async function addMemoryNoteAction(
+  memoryId: string,
+  formData: FormData,
+): Promise<MemoryNoteMutationResult> {
+  const parsed = memoryNoteSchema.safeParse({ body: textValue(formData, "body") });
+
+  if (!parsed.success) {
+    return noteFailureResult(parsed.error.issues[0]?.message ?? "Revisa la nota.");
+  }
+
+  const runtime = await getRuntimeMemoryRepository();
+
+  if (runtime.mode === "demo") {
+    return noteDemoResult();
+  }
+
+  try {
+    const note = await runtime.repository.addNote(memoryId, parsed.data.body);
+
+    if (!note) {
+      return noteFailureResult();
+    }
+
+    revalidatePath(`/memories/${memoryId}`);
+    return { message: "Nota guardada.", mode: "supabase", ok: true };
+  } catch (error) {
+    console.error("addMemoryNoteAction failed", error);
+    return noteFailureResult();
+  }
+}
+
+export async function deleteMemoryNoteAction(
+  memoryId: string,
+  noteId: string,
+): Promise<MemoryNoteMutationResult> {
+  const runtime = await getRuntimeMemoryRepository();
+
+  if (runtime.mode === "demo") {
+    return noteDemoResult();
+  }
+
+  try {
+    const removed = await runtime.repository.removeNote(memoryId, noteId);
+
+    if (!removed) {
+      return noteFailureResult("No encontramos esta nota o ya no es tuya.");
+    }
+
+    revalidatePath(`/memories/${memoryId}`);
+    return { message: "Nota eliminada.", mode: "supabase", ok: true };
+  } catch (error) {
+    console.error("deleteMemoryNoteAction failed", error);
+    return noteFailureResult("No pudimos eliminar la nota. Inténtalo de nuevo.");
   }
 }
 

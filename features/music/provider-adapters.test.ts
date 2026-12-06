@@ -9,7 +9,9 @@ const track = buildMusicLibrary([
     title: "Memory",
     description: "",
     memoryDate: "",
+    companions: [],
     createdBy: "",
+    notes: [],
     photos: [],
     songs: [
       {
@@ -181,7 +183,9 @@ describe("official Spotify adapter events", () => {
         title: "Spotify memory",
         description: "",
         memoryDate: "",
+        companions: [],
         createdBy: "",
+        notes: [],
         photos: [],
         songs: [
           {

@@ -5,8 +5,10 @@ import type { Memory } from "@/types/memory";
 import { normalizeSearch, readSearchQuery, searchMemories } from "./search";
 
 const memory = (id: string, extra: Partial<Memory> = {}): Memory => ({
+  companions: [],
   createdBy: "Alizon",
   description: "Una nota.",
+  notes: [],
   id,
   memoryDate: "2026-08-16",
   photos: [],

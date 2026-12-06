@@ -16,7 +16,9 @@ function memory(id: string, urls: string[]): Memory {
     title: id,
     memoryDate: "2026-10-03",
     description: "",
+    companions: [],
     createdBy: "",
+    notes: [],
     photos: [],
     songs: urls.map((url, index) => ({
       id: String(index),

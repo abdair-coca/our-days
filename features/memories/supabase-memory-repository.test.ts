@@ -146,6 +146,10 @@ describe("song artwork persistence", () => {
       });
       await createSupabaseMemoryRepository(client, "user-1").update("memory-1", {
         description: "Una historia suficientemente larga.",
+        companions: [],
+        mood: null,
+        place: null,
+        quote: null,
         memoryDate: "2026-08-16",
         songArtist: "",
         songTitle: "Canción",
@@ -171,6 +175,10 @@ describe("photo placeholders", () => {
     );
     await createSupabaseMemoryRepository(client, "user-1").update("memory-1", {
       description: "Una historia suficientemente larga.",
+      companions: [],
+      mood: null,
+      place: null,
+      quote: null,
       memoryDate: "2026-08-16",
       photos: [
         { alt: "Con vista previa", placeholder, storagePath: "space-1/memory-1/a.webp" },
@@ -188,5 +196,168 @@ describe("photo placeholders", () => {
       null,
       "linear-gradient(red, blue)",
     ]);
+  });
+});
+
+const memoryRow = (extra: Record<string, unknown> = {}) => ({
+  companions: [],
+  created_at: "2026-01-01",
+  created_by: "user-1",
+  description: "Una historia suficientemente larga.",
+  id: "memory-1",
+  memory_date: "2026-08-16",
+  memory_photos: [],
+  memory_songs: [],
+  mood: null,
+  place: null,
+  profiles: { display_name: "Alizon" },
+  quote: null,
+  space_id: "space-1",
+  title: "Recuerdo",
+  updated_at: "2026-01-01",
+  ...extra,
+});
+const noteRow = (extra: Record<string, unknown> = {}) => ({
+  author_id: "user-1",
+  body: "Gracias por esta tarde.",
+  created_at: "2026-08-17T20:10:00.000Z",
+  id: "note-1",
+  memory_id: "memory-1",
+  profiles: { display_name: "Abdair" },
+  updated_at: "2026-08-17T20:10:00.000Z",
+  ...extra,
+});
+const memoryInput = {
+  companions: ["Abdair", "Alizon"],
+  description: "Una historia suficientemente larga.",
+  memoryDate: "2026-08-16",
+  mood: "nostalgic" as const,
+  place: "Orilla del lago",
+  quote: "Qué bonito es cuando el día termina sin prisa.",
+  songArtist: "",
+  songTitle: "",
+  songUrl: "",
+  title: "Recuerdo",
+};
+
+describe("story details", () => {
+  it("writes the details and maps them back", async () => {
+    const { calls, client } = fakeClient((call) => {
+      if (call.table === "memories" && call.op === "insert") return ok({ id: "memory-1" });
+      if (call.table === "memories") {
+        return ok([memoryRow({ companions: ["Abdair", "Alizon"], mood: "nostalgic", place: "Orilla del lago", quote: memoryInput.quote })]);
+      }
+      return ok([]);
+    });
+    const memory = await createSupabaseMemoryRepository(client, "user-1").create(memoryInput);
+    const insert = calls.find((call) => call.table === "memories" && call.op === "insert");
+    expect(insert?.payload).toMatchObject({
+      companions: ["Abdair", "Alizon"],
+      mood: "nostalgic",
+      place: "Orilla del lago",
+      quote: memoryInput.quote,
+    });
+    expect(memory).toMatchObject({
+      companions: ["Abdair", "Alizon"],
+      mood: "nostalgic",
+      place: "Orilla del lago",
+      quote: memoryInput.quote,
+    });
+  });
+
+  it("maps empty details to empty values, not to stray strings", async () => {
+    const { client } = fakeClient((call) =>
+      call.table === "memories" ? ok([memoryRow({ mood: "not-a-mood" })]) : ok([]),
+    );
+    const memory = await createSupabaseMemoryRepository(client, "user-1").getById("memory-1");
+    expect(memory).toMatchObject({ companions: [], mood: undefined, place: undefined, quote: undefined });
+  });
+
+  it("still saves the memory when the story-detail migration is not applied", async () => {
+    const { calls, client } = fakeClient((call) => {
+      if (call.table === "memories" && call.op === "insert") {
+        return call.payload && "companions" in call.payload
+          ? { data: null, error: { code: "PGRST204", message: "Could not find the 'companions' column of 'memories' in the schema cache" } }
+          : ok({ id: "memory-1" });
+      }
+      return ok([]);
+    });
+    await createSupabaseMemoryRepository(client, "user-1").create(memoryInput);
+    const inserts = calls.filter((call) => call.table === "memories" && call.op === "insert");
+    expect(inserts).toHaveLength(2);
+    expect(inserts[1].payload).toMatchObject({ title: "Recuerdo" });
+    expect(inserts[1].payload).not.toHaveProperty("companions");
+    expect(inserts[1].payload).not.toHaveProperty("place");
+  });
+
+  it("never retries unrelated memory write failures", async () => {
+    const { calls, client } = fakeClient((call) =>
+      call.table === "memories" && call.op === "insert"
+        ? { data: null, error: { code: "23502", message: "null value in column title" } }
+        : ok([]),
+    );
+    await expect(createSupabaseMemoryRepository(client, "user-1").create(memoryInput)).rejects.toMatchObject({
+      code: "23502",
+    });
+    expect(calls.filter((call) => call.table === "memories" && call.op === "insert")).toHaveLength(1);
+  });
+});
+
+describe("memory notes", () => {
+  it("adds a note as its author and maps it as theirs", async () => {
+    const { calls, client } = fakeClient((call) =>
+      call.table === "memory_notes" && call.op === "insert" ? ok(noteRow()) : ok([]),
+    );
+    const note = await createSupabaseMemoryRepository(client, "user-1").addNote("memory-1", "Gracias por esta tarde.");
+    const insert = calls.find((call) => call.table === "memory_notes" && call.op === "insert");
+    expect(insert?.payload).toEqual({ author_id: "user-1", body: "Gracias por esta tarde.", memory_id: "memory-1" });
+    expect(note).toMatchObject({ authorName: "Abdair", body: "Gracias por esta tarde.", id: "note-1", isMine: true });
+  });
+
+  it("removes only the signed-in person's notes", async () => {
+    const { calls, client } = fakeClient((call) =>
+      call.table === "memory_notes" && call.op === "delete" ? ok(null) : ok([]),
+    );
+    const removed = await createSupabaseMemoryRepository(client, "user-1").removeNote("memory-1", "note-9");
+    const remove = calls.find((call) => call.table === "memory_notes" && call.op === "delete");
+    expect(removed).toBe(false);
+    expect(remove?.filters).toEqual(
+      expect.arrayContaining([
+        ["id", "note-9"],
+        ["memory_id", "memory-1"],
+        ["author_id", "user-1"],
+      ]),
+    );
+  });
+
+  it("lists notes oldest first, marking only the viewer's own", async () => {
+    const { client } = fakeClient((call) => {
+      if (call.table === "memories") return ok([memoryRow()]);
+      if (call.table === "memory_notes") {
+        return ok([
+          noteRow({ author_id: "user-1", body: "Mía", id: "note-1" }),
+          noteRow({ author_id: "user-2", body: "Tuya", id: "note-2", profiles: { display_name: "Alizon" } }),
+        ]);
+      }
+      return ok([]);
+    });
+    const [memory] = await createSupabaseMemoryRepository(client, "user-1").list();
+    expect(memory.notes.map((note) => [note.body, note.isMine, note.authorName])).toEqual([
+      ["Mía", true, "Abdair"],
+      ["Tuya", false, "Alizon"],
+    ]);
+  });
+
+  it("keeps memories readable when the notes table is not migrated yet", async () => {
+    const { client } = fakeClient((call) => {
+      if (call.table === "memories") return ok([memoryRow()]);
+      if (call.table === "memory_notes") {
+        return { data: null, error: { code: "42P01", message: 'relation "public.memory_notes" does not exist' } };
+      }
+      return ok([]);
+    });
+    const [memory] = await createSupabaseMemoryRepository(client, "user-1").list();
+    expect(memory.title).toBe("Recuerdo");
+    expect(memory.notes).toEqual([]);
   });
 });

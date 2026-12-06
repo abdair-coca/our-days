@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
-import { useState } from "react";
+import { ViewTransition, useState } from "react";
 
 import Link from "next/link";
 
@@ -62,6 +62,7 @@ export function MemoryCard({ memory, priority = false }: MemoryCardProps) {
         href={`/memories/${memory.id}`}
         prefetch={priority}
       >
+        <ViewTransition default="none" name={`memory-cover-${memory.id}`} share="morph">
         <motion.div
           aria-busy={imageState === "refreshing" || undefined}
           aria-label={
@@ -116,6 +117,7 @@ export function MemoryCard({ memory, priority = false }: MemoryCardProps) {
             </span>
           ) : null}
         </motion.div>
+        </ViewTransition>
         <div className="p-5">
           <time
             className="text-xs font-bold tracking-[0.14em] text-blush-dark uppercase"

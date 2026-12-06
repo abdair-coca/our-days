@@ -7,6 +7,10 @@ import type { FieldError, Resolver } from "react-hook-form";
 import { useForm, useWatch } from "react-hook-form";
 
 import {
+  memoryMoodLabels,
+  memoryMoods,
+} from "@/features/memories/details";
+import {
   createMemoryAction,
   updateMemoryAction,
 } from "@/features/memories/mutations";
@@ -30,6 +34,7 @@ import { SongLinkCard } from "@/components/music/song-link-card";
 import { useSongMetadata } from "@/components/music/use-song-metadata";
 import { ErrorState, SuccessState } from "@/components/ui/status-panel";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   CheckIcon,
@@ -66,6 +71,10 @@ const emptyValues: MemoryFormValues = {
   title: "",
   memoryDate: "",
   description: "",
+  companions: "",
+  mood: "",
+  place: "",
+  quote: "",
   songTitle: "",
   songArtist: "",
   songUrl: "",
@@ -424,6 +433,53 @@ export function MemoryForm({
             placeholder="¿Qué hizo especial este día?"
             required
             {...register("description")}
+          />
+        </fieldset>
+
+        <fieldset className="grid gap-5" disabled={isBusy}>
+          <legend className="font-serif text-2xl font-semibold">
+            Los detalles
+          </legend>
+          <p className="-mt-2 text-sm text-text-soft">
+            Todo es opcional. Sirve para recordar el contexto dentro de unos años.
+          </p>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Input
+              error={errors.place?.message}
+              id="place"
+              label="Lugar"
+              placeholder="La orilla del lago, la cocina de casa…"
+              {...register("place")}
+            />
+            <Input
+              error={errors.companions?.message}
+              helpText="Separa los nombres con comas."
+              id="companions"
+              label="Con quién estábamos"
+              placeholder="Abdair, Alizon…"
+              {...register("companions")}
+            />
+          </div>
+          <Select
+            error={errors.mood?.message}
+            id="mood"
+            label="Cómo nos sentíamos"
+            {...register("mood")}
+          >
+            <option value="">Sin elegir</option>
+            {memoryMoods.map((mood) => (
+              <option key={mood} value={mood}>
+                {memoryMoodLabels[mood]}
+              </option>
+            ))}
+          </Select>
+          <Textarea
+            error={errors.quote?.message}
+            helpText="Una frase que quieras recordar siempre."
+            id="quote"
+            label="Frase para recordar"
+            placeholder="Eso que dijiste mientras el día se apagaba…"
+            {...register("quote")}
           />
         </fieldset>
 

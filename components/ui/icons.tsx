@@ -279,3 +279,14 @@ export function ExpandIcon(props: IconProps) {
     </IconBase>
   );
 }
+
+export function FlipIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M4 11a8 8 0 0 1 14-5l2 2" />
+      <path d="M20 4v4h-4" />
+      <path d="M20 13a8 8 0 0 1-14 5l-2-2" />
+      <path d="M4 20v-4h4" />
+    </IconBase>
+  );
+}

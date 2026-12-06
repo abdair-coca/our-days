@@ -9,6 +9,19 @@ const seedMemories = [
     description:
       "Volvimos sin prisa, viendo cómo el cielo cambiaba de color detrás de la ventana. Guardamos este día por la conversación, las risas y esa calma que solo aparece cuando estamos juntos.",
     memoryDate: "2026-08-16",
+    place: "De regreso en tren",
+    quote: "Qué bonito es cuando el día termina sin prisa.",
+    companions: ["Abdair", "Alizon"],
+    mood: "calm",
+    notes: [
+      {
+        id: "train-note-1",
+        authorName: "Abdair",
+        body: "Recuerdo el ruido del tren y el momento en que el cielo cambió de color.",
+        createdAt: "2026-08-17T20:10:00.000Z",
+        isMine: true,
+      },
+    ],
     createdBy: "Alizon",
     photos: [
       {
@@ -39,6 +52,10 @@ const seedMemories = [
     description:
       "Café caliente, aire frío y agua quieta. No hacía falta llenar el silencio: el paseo ya decía todo.",
     memoryDate: "2026-05-03",
+    place: "Orilla del lago",
+    companions: ["Alizon"],
+    mood: "grateful",
+    notes: [],
     createdBy: "Abdair",
     photos: [
       {
@@ -60,6 +77,19 @@ const seedMemories = [
     description:
       "Elegimos las más imperfectas. Terminaron alegrando la mesa toda la semana y ahora también viven aquí.",
     memoryDate: "2025-11-22",
+    place: "Mercado central",
+    quote: "Las más imperfectas siempre fueron las mejores.",
+    companions: [],
+    mood: "joyful",
+    notes: [
+      {
+        id: "flowers-note-1",
+        authorName: "Abdair",
+        body: "Todavía tengo una flor seca entre las páginas del libro de cocina.",
+        createdAt: "2025-11-24T09:30:00.000Z",
+        isMine: true,
+      },
+    ],
     createdBy: "Alizon",
     photos: [
       {
@@ -85,6 +115,11 @@ const seedMemories = [
     description:
       "Nos quedamos despiertos mucho más de lo planeado. Una noche pequeña que todavía se siente inmensa.",
     memoryDate: "2024-07-14",
+    place: "La terraza de casa",
+    quote: "Hay más estrellas de las que sabíamos contar.",
+    companions: [],
+    mood: "moved",
+    notes: [],
     createdBy: "Abdair",
     photos: [
       {
@@ -119,6 +154,8 @@ const generatedMemories: readonly Memory[] = Array.from(
         alt: "Ilustración abstracta de un recuerdo compartido",
         gradient: gradientPalette[(index + photoIndex) % gradientPalette.length],
       })),
+      companions: [],
+      notes: [],
       songs: [],
     } satisfies Memory;
   },

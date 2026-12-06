@@ -22,12 +22,29 @@ export type MemorySong = {
   url: string;
 };
 
-export type Memory = {
+/** How the people in the memory felt. Stored as a key, shown as a label. */
+export type MemoryMood = "calm" | "joyful" | "nostalgic" | "moved" | "grateful";
+
+export type MemoryNote = {
+  authorName: string;
+  body: string;
+  createdAt: string;
   id: string;
-  title: string;
-  description: string;
-  memoryDate: string;
+  /** True when the signed-in person wrote the note, so only they can remove it. */
+  isMine: boolean;
+};
+
+export type Memory = {
+  companions: readonly string[];
   createdBy: string;
+  description: string;
+  id: string;
+  memoryDate: string;
+  mood?: MemoryMood;
+  notes: readonly MemoryNote[];
   photos: readonly MemoryPhoto[];
+  place?: string;
+  quote?: string;
   songs: readonly MemorySong[];
+  title: string;
 };

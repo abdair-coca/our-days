@@ -16,6 +16,26 @@ export function formatMemoryDate(value: string): string {
   return memoryDateFormatter.format(new Date(`${value}T12:00:00Z`));
 }
 
+const memoryStampFormatter = new Intl.DateTimeFormat("es-BO", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** The date split for a postmark: "16", "AGO", "2026". */
+export function formatMemoryStamp(value: string): { day: string; month: string; year: string } {
+  const parts = memoryStampFormatter.formatToParts(new Date(`${value}T12:00:00Z`));
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value ?? "";
+
+  return {
+    day: part("day"),
+    month: part("month").replace(/\./g, "").toLocaleUpperCase("es"),
+    year: part("year"),
+  };
+}
+
 export type MemoryMoment = {
   /** Set only when today is the memory's exact anniversary (1 year or more). */
   anniversaryYears: number | null;

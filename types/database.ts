@@ -49,6 +49,20 @@ export type MemoryRow = {
   space_id: string;
   title: string;
   updated_at: string;
+  /** Absent until migration 20261201000000 is applied. */
+  companions?: string[] | null;
+  mood?: string | null;
+  place?: string | null;
+  quote?: string | null;
+};
+
+export type MemoryNoteRow = {
+  author_id: string;
+  body: string;
+  created_at: string;
+  id: string;
+  memory_id: string;
+  updated_at: string;
 };
 
 export type MemoryPhotoRow = {
@@ -119,8 +133,29 @@ export type Database = {
           updated_at?: string;
         };
         Update: Partial<
-          Pick<MemoryRow, "description" | "memory_date" | "song_artist" | "song_title" | "song_url" | "title">
+          Pick<
+            MemoryRow,
+            | "companions"
+            | "description"
+            | "memory_date"
+            | "mood"
+            | "place"
+            | "quote"
+            | "song_artist"
+            | "song_title"
+            | "song_url"
+            | "title"
+          >
         >;
+      };
+      memory_notes: {
+        Row: MemoryNoteRow;
+        Insert: Omit<MemoryNoteRow, "id" | "created_at" | "updated_at"> & {
+          created_at?: string;
+          id?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Pick<MemoryNoteRow, "body">>;
       };
       memory_photos: {
         Row: MemoryPhotoRow;

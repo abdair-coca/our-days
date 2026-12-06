@@ -491,6 +491,114 @@ a[aria-current="page"] .nav-icon {
   transform: translateX(-50%) rotate(-1deg) translateY(-1px);
 }
 
+/* The cover as a postcard that turns over. Both faces share one grid cell, so
+   the card is as tall as its taller face; the hidden face is `inert`. */
+.postal {
+  position: relative;
+  perspective: 1600px;
+}
+.postal-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform var(--motion-emotional) var(--ease-gentle);
+}
+.postal[data-flipped] .postal-inner {
+  transform: rotateY(180deg);
+}
+.postal-face {
+  grid-area: 1 / 1;
+  min-width: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.postal-face--back {
+  transform: rotateY(180deg);
+}
+.postal-toggle {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 0.5);
+  border-radius: 999px;
+  background: rgb(255 253 249 / 0.9);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+  box-shadow: 0 4px 14px rgb(43 33 29 / 0.12);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+.postal-toggle:hover {
+  transform: translateY(-1px);
+}
+.postal-toggle:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .postal-inner,
+  .postal-toggle {
+    transition: none;
+  }
+}
+
+/* A postmark: the date pressed into the back of the postcard. */
+.postmark {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 5.5rem;
+  height: 5.5rem;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 50%;
+  color: var(--accent-hover);
+  transform: rotate(-8deg);
+}
+.postmark::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px dashed currentColor;
+  border-radius: 50%;
+  opacity: 0.45;
+}
+.postmark-day {
+  font-family: var(--font-editorial);
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1;
+}
+.postmark-month,
+.postmark-year {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.3;
+}
+.postmark-year {
+  letter-spacing: 0.08em;
+  opacity: 0.8;
+}
+
+/* A shared photo: the card's picture grows into the cover of its memory. */
+::view-transition-group(.morph) {
+  animation-duration: 450ms;
+  animation-timing-function: var(--ease-gentle);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.morph) {
+    animation-duration: 100ms;
+  }
+}
+
 /* Photos fade in over their tiny blurred preview. */
 .fade-image {
   transition:

@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { isMemoryMood } from "@/features/memories/details";
 import type {
+  MemoryMutationInput,
   MemoryPhotoInput,
   MemorySongMutationInput,
   MemoryRepository,
@@ -9,8 +11,13 @@ import { isAllowedArtworkUrl } from "@/features/music/song-metadata";
 import { resolveSongLink } from "@/features/music/song-source";
 import { isPhotoPlaceholder } from "@/features/photos/photo-placeholder";
 import { demoGradients } from "@/lib/images/demo-art";
-import type { MemoryPhotoRow, MemoryRow, MemorySongRow } from "@/types/database";
-import type { Memory, MemoryPhoto, MemorySong } from "@/types/memory";
+import type {
+  MemoryNoteRow,
+  MemoryPhotoRow,
+  MemoryRow,
+  MemorySongRow,
+} from "@/types/database";
+import type { Memory, MemoryNote, MemoryPhoto, MemorySong } from "@/types/memory";
 
 const PHOTO_BUCKET = "memory-photos";
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
@@ -158,6 +165,78 @@ function hasSongFields(input: MemorySongMutationInput): boolean {
   return Boolean(input.title.trim() || input.artist.trim() || input.url.trim());
 }
 
+type NoteQueryRow = MemoryNoteRow & { profiles: ProfileJoin };
+
+function mapNote(row: NoteQueryRow, userId: string): MemoryNote {
+  const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+
+  return {
+    authorName: profile?.display_name ?? "Nuestro espacio",
+    body: row.body,
+    createdAt: row.created_at,
+    id: row.id,
+    isMine: row.author_id === userId,
+  };
+}
+
+/** Story-detail columns added by migration 20261201000000. */
+const DETAIL_COLUMNS = ["companions", "mood", "place", "quote"] as const;
+
+function detailColumns(
+  input: Pick<MemoryMutationInput, "companions" | "mood" | "place" | "quote">,
+): Record<string, unknown> {
+  return {
+    companions: input.companions,
+    mood: input.mood,
+    place: input.place,
+    quote: input.quote,
+  };
+}
+
+function isMissingDetailColumn(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error.code === "PGRST204" || error.code === "42703") &&
+    "message" in error &&
+    DETAIL_COLUMNS.some((column) => String(error.message).includes(column))
+  );
+}
+
+/**
+ * Writes memory columns, retrying without the story details if their migration
+ * has not been applied yet, so saving a memory never fails because of them.
+ */
+async function writeMemoryColumns<T>(
+  columns: Record<string, unknown>,
+  run: (columns: Record<string, unknown>) => PromiseLike<{ data: T; error: unknown }>,
+): Promise<{ data: T; error: unknown }> {
+  const result = await run(columns);
+
+  if (result.error && isMissingDetailColumn(result.error)) {
+    const withoutDetails = { ...columns };
+    for (const column of DETAIL_COLUMNS) {
+      delete withoutDetails[column];
+    }
+    return run(withoutDetails);
+  }
+
+  return result;
+}
+
+/** Notes are optional: a database without the table shows memories without them. */
+function isMissingNotesTable(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error.code === "42P01" || error.code === "PGRST205") &&
+    "message" in error &&
+    String(error.message).includes("memory_notes")
+  );
+}
+
 function duplicateSongError(error: unknown): Error {
   if (
     typeof error === "object" &&
@@ -174,6 +253,7 @@ function duplicateSongError(error: unknown): Error {
 async function mapMemory(
   client: SupabaseClient,
   row: MemoryQueryRow,
+  notes: readonly MemoryNote[],
 ): Promise<Memory> {
   const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
   const photos = [...(row.memory_photos ?? [])]
@@ -201,11 +281,16 @@ async function mapMemory(
       : null;
 
   return {
+    companions: row.companions ?? [],
     createdBy: profile?.display_name ?? "Nuestro espacio",
     description: row.description,
     id: row.id,
     memoryDate: row.memory_date,
+    mood: isMemoryMood(row.mood) ? row.mood : undefined,
+    notes,
     photos: await Promise.all(photos),
+    place: row.place ?? undefined,
+    quote: row.quote ?? undefined,
     songs: songs.length > 0 ? songs : legacySong ? [legacySong] : [],
     title: row.title,
   };
@@ -378,9 +463,48 @@ export function createSupabaseMemoryRepository(
     }
   }
 
+  /** Notes grouped by memory id, oldest first. */
+  async function fetchNotes(memoryIds: readonly string[]): Promise<Map<string, MemoryNote[]>> {
+    const notesByMemory = new Map<string, MemoryNote[]>();
+
+    if (memoryIds.length === 0) {
+      return notesByMemory;
+    }
+
+    const { data, error } = await client
+      .from("memory_notes")
+      .select("*, profiles:author_id(display_name)")
+      .in("memory_id", [...memoryIds])
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true });
+
+    if (error) {
+      if (isMissingNotesTable(error)) {
+        return notesByMemory;
+      }
+
+      throw error;
+    }
+
+    for (const row of (data ?? []) as unknown as NoteQueryRow[]) {
+      const notes = notesByMemory.get(row.memory_id) ?? [];
+      notes.push(mapNote(row, userId));
+      notesByMemory.set(row.memory_id, notes);
+    }
+
+    return notesByMemory;
+  }
+
   async function getMemory(id: string): Promise<Memory | null> {
     const rows = await fetchRows({ id });
-    return rows[0] ? mapMemory(client, rows[0]) : null;
+    const row = rows[0];
+
+    if (!row) {
+      return null;
+    }
+
+    const notes = await fetchNotes([row.id]);
+    return mapMemory(client, row, notes.get(row.id) ?? []);
   }
 
   async function listSongs(memoryId: string): Promise<MemorySong[]> {
@@ -458,9 +582,8 @@ export function createSupabaseMemoryRepository(
 
       const firstSong = initialSongFromMemoryInput(input);
 
-      const { data, error } = await client
-        .from("memories")
-        .insert({
+      const { data, error } = await writeMemoryColumns(
+        {
           created_by: userId,
           description: input.description,
           memory_date: input.memoryDate,
@@ -469,12 +592,17 @@ export function createSupabaseMemoryRepository(
           song_url: firstSong?.url ?? null,
           space_id: spaceId,
           title: input.title,
-        })
-        .select("id")
-        .single();
+          ...detailColumns(input),
+        },
+        (columns) => client.from("memories").insert(columns).select("id").single(),
+      );
 
       if (error) {
         throw error;
+      }
+
+      if (!data) {
+        throw new Error("No pudimos guardar el recuerdo.");
       }
 
       try {
@@ -502,7 +630,40 @@ export function createSupabaseMemoryRepository(
     },
     async list() {
       const rows = await fetchRows();
-      return Promise.all(rows.map((row) => mapMemory(client, row)));
+      const notesByMemory = await fetchNotes(rows.map((row) => row.id));
+      return Promise.all(
+        rows.map((row) => mapMemory(client, row, notesByMemory.get(row.id) ?? [])),
+      );
+    },
+    async addNote(memoryId, body) {
+      const { data, error } = await client
+        .from("memory_notes")
+        .insert({ author_id: userId, body, memory_id: memoryId })
+        .select("*, profiles:author_id(display_name)")
+        .single();
+
+      if (error) {
+        throw error;
+      }
+
+      return mapNote(data as unknown as NoteQueryRow, userId);
+    },
+    async removeNote(memoryId, noteId) {
+      // Only the author may remove a note; the policy enforces it, the filter keeps the result honest.
+      const { data, error } = await client
+        .from("memory_notes")
+        .delete()
+        .eq("id", noteId)
+        .eq("memory_id", memoryId)
+        .eq("author_id", userId)
+        .select("id")
+        .maybeSingle();
+
+      if (error) {
+        throw error;
+      }
+
+      return Boolean(data);
     },
     async remove(id) {
       const spaceId = await getSpaceId();
@@ -554,9 +715,8 @@ export function createSupabaseMemoryRepository(
 
       const firstSong = initialSongFromMemoryInput(input);
 
-      const { data, error } = await client
-        .from("memories")
-        .update({
+      const { data, error } = await writeMemoryColumns(
+        {
           description: input.description,
           memory_date: input.memoryDate,
           song_artist: firstSong?.artist ?? null,
@@ -564,11 +724,17 @@ export function createSupabaseMemoryRepository(
           song_url: firstSong?.url ?? null,
           title: input.title,
           updated_at: new Date().toISOString(),
-        })
-        .eq("id", id)
-        .eq("space_id", spaceId)
-        .select("id")
-        .maybeSingle();
+          ...detailColumns(input),
+        },
+        (columns) =>
+          client
+            .from("memories")
+            .update(columns)
+            .eq("id", id)
+            .eq("space_id", spaceId)
+            .select("id")
+            .maybeSingle(),
+      );
 
       if (error) {
         throw error;
